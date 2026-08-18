@@ -1,0 +1,180 @@
+<!--
+  WTMP — AI Boost "Founding 10" ORDER / CHECKOUT page content.
+  This is the page your founding CTA points to ($700/mo, variant ...be61).
+
+  IMPORTANT: the actual payment form must be GHL's NATIVE 2-step Order Form
+  element (attached to product AI Boost → Founding $700 variant 6a75e7a31760f26d6039be61).
+  Raw HTML cannot process the Stripe subscription. This file is the branded
+  wrapper around that form: paste it into a Custom Code element, then place the
+  GHL Order Form element inside the slot marked below (or in the next column/row).
+
+  Self-contained, scoped under #ab-order. Edit SEATS_LEFT near the bottom.
+-->
+<section id="ab-order" aria-label="Claim your AI Boost founding seat">
+  <style>
+    #ab-order{
+      --bg:#f6f6f3;--surface:#fff;--border:#e7e6e1;--border-strong:#d7d6cf;
+      --ink:#1b1c19;--ink-soft:#54544d;--ink-faint:#8b8b82;
+      --green:#1f9d3f;--green-deep:#178233;--green-tint:#e9f6ec;
+      --amber:#ef9f01;--amber-deep:#cf8a00;--amber-tint:#fdf1d8;--night:#13211a;
+      --font:'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color:var(--ink);background:var(--bg);font-family:var(--font);line-height:1.55;
+      -webkit-font-smoothing:antialiased;display:block;width:100%;
+    }
+    @media (prefers-color-scheme: dark){
+      #ab-order{--bg:#16171a;--surface:#1e2024;--border:#2e3136;--border-strong:#3a3d43;
+        --ink:#f0efe9;--ink-soft:#c0bfb6;--ink-faint:#8d8d84;--green:#3cc25c;--green-deep:#2ea34a;
+        --green-tint:#17321f;--amber:#f2ab24;--amber-deep:#d9950f;--amber-tint:#3a2f16;--night:#0e1813;}
+    }
+    :root[data-theme="dark"] #ab-order{--bg:#16171a;--surface:#1e2024;--border:#2e3136;--border-strong:#3a3d43;
+      --ink:#f0efe9;--ink-soft:#c0bfb6;--ink-faint:#8d8d84;--green:#3cc25c;--green-deep:#2ea34a;
+      --green-tint:#17321f;--amber:#f2ab24;--amber-deep:#d9950f;--amber-tint:#3a2f16;--night:#0e1813;}
+    :root[data-theme="light"] #ab-order{--bg:#f6f6f3;--surface:#fff;--border:#e7e6e1;--border-strong:#d7d6cf;
+      --ink:#1b1c19;--ink-soft:#54544d;--green:#1f9d3f;--green-deep:#178233;--green-tint:#e9f6ec;
+      --amber:#ef9f01;--amber-deep:#cf8a00;--amber-tint:#fdf1d8;--night:#13211a;}
+
+    #ab-order *{box-sizing:border-box;}
+    #ab-order .wrap{max-width:1040px;margin:0 auto;padding:0 20px;}
+
+    /* top bar */
+    #ab-order .topbar{background:var(--night);color:#eef3ef;text-align:center;}
+    #ab-order .topbar .wrap{padding:28px 20px 30px;}
+    #ab-order .brandrow{display:inline-flex;align-items:center;gap:9px;color:#bcd0c2;font-size:12.5px;font-weight:600;}
+    #ab-order .brandrow .dot{width:22px;height:22px;border-radius:6px;background:var(--green);display:inline-grid;place-items:center;color:#fff;font-weight:800;font-size:12px;}
+    #ab-order .topbar h1{font-size:clamp(24px,4vw,36px);font-weight:900;letter-spacing:-.03em;margin:12px 0 0;text-wrap:balance;color:#fff;}
+    #ab-order .topbar h1 .g{color:#57d477;}
+    #ab-order .seatpill{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 15px;font-size:13px;font-weight:700;color:#ffe8bd;}
+    #ab-order .seatpill b{color:var(--amber);}
+
+    /* progress */
+    #ab-order .steps{display:flex;gap:8px;justify-content:center;margin-top:16px;font-size:12px;color:#9fb3a4;flex-wrap:wrap;}
+    #ab-order .steps b{color:#eef3ef;}
+
+    /* body grid */
+    #ab-order .grid{display:grid;grid-template-columns:1fr 1.05fr;gap:26px;padding:38px 0 20px;align-items:start;}
+    #ab-order .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px;}
+    #ab-order .eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--green-deep);}
+    #ab-order h2{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:8px 0 0;}
+
+    /* order summary */
+    #ab-order .line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 0;border-bottom:1px dashed var(--border);}
+    #ab-order .line .lbl{font-weight:650;font-size:15px;}
+    #ab-order .line .sub{font-size:12.5px;color:var(--ink-faint);margin-top:2px;}
+    #ab-order .line .price{text-align:right;white-space:nowrap;}
+    #ab-order .line .price .now{font-size:22px;font-weight:900;letter-spacing:-.02em;}
+    #ab-order .line .price .was{font-size:13px;color:var(--ink-faint);text-decoration:line-through;}
+    #ab-order .line .price .per{font-size:12.5px;color:var(--ink-faint);}
+    #ab-order .save{display:flex;justify-content:space-between;align-items:center;margin-top:14px;background:var(--green-tint);
+      border:1px solid var(--green);border-radius:10px;padding:12px 14px;font-size:14px;font-weight:700;color:var(--green-deep);}
+
+    #ab-order ul.get{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px;}
+    #ab-order ul.get li{position:relative;padding-left:26px;font-size:14.5px;color:var(--ink-soft);}
+    #ab-order ul.get li::before{content:"✓";position:absolute;left:0;top:0;color:var(--green);font-weight:800;}
+
+    /* guarantee + trust */
+    #ab-order .guarantee{margin-top:18px;display:flex;gap:14px;align-items:center;background:var(--amber-tint);
+      border:1px solid var(--amber);border-radius:12px;padding:16px;}
+    #ab-order .guarantee svg{width:30px;height:30px;color:var(--amber-deep);flex:none;}
+    #ab-order .guarantee b{display:block;font-size:14.5px;margin-bottom:2px;}
+    #ab-order .guarantee span{font-size:13px;color:var(--ink-soft);}
+    #ab-order .trust{display:flex;gap:18px;flex-wrap:wrap;margin-top:18px;color:var(--ink-faint);font-size:13px;font-weight:600;}
+    #ab-order .trust span{display:inline-flex;align-items:center;gap:7px;}
+    #ab-order .trust svg{width:15px;height:15px;color:var(--green);}
+
+    /* order-form slot: holds the live GHL order form iframe */
+    #ab-order .formcard{border:1px solid var(--border);}
+    #ab-order .formslot{border-radius:12px;overflow:hidden;background:var(--surface);}
+    #ab-order .formslot iframe{display:block;width:100%;min-height:982px;border:none;}
+    #ab-order .formnote{font-size:12px;color:var(--ink-faint);margin-top:14px;text-align:center;line-height:1.5;}
+
+    @media (max-width:820px){#ab-order .grid{grid-template-columns:1fr;}}
+    @media (prefers-reduced-motion: reduce){#ab-order *{transition:none!important;}}
+  </style>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="wrap">
+      <div class="brandrow"><span class="dot">W</span> Window Treatment Marketing Pros</div>
+      <h1>Claim your <span class="g">Founding 10</span> seat</h1>
+      <div class="seatpill">🔥 Only <b id="seatsLeft">10</b> founding seats at $700/mo — locked in for life</div>
+      <div class="steps"><b>1. Your seat</b> &nbsp;›&nbsp; 2. Details &amp; payment &nbsp;›&nbsp; 3. Kickoff call</div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="grid">
+
+      <!-- LEFT: order summary + value -->
+      <div class="card">
+        <span class="eyebrow">Your order</span>
+        <h2>AI Boost — Founding</h2>
+        <div class="line">
+          <div><div class="lbl">AI Boost membership</div><div class="sub">A new custom AI agent built &amp; deployed every month</div></div>
+          <div class="price"><span class="now">$700</span><span class="per">/mo</span><br><span class="was">$900/mo</span></div>
+        </div>
+        <div class="save"><span>Founding discount</span><span>−$200/mo, locked for life</span></div>
+
+        <ul class="get">
+          <li>A brand-new AI agent every month, done for you</li>
+          <li>Full access to the 54-agent library</li>
+          <li>Setup, CRM/tool integration &amp; monitoring included</li>
+          <li>Priority support</li>
+          <li>Your founding rate never goes up</li>
+          <li>Cancel anytime</li>
+        </ul>
+
+        <div class="guarantee">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          <div><b>30-day first-agent guarantee</b><span>If your first agent isn't live within 30 days, your next month is free.</span></div>
+        </div>
+
+        <div class="trust">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Secure checkout</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> No contract</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Cancel anytime</span>
+        </div>
+      </div>
+
+      <!-- RIGHT: details & payment -->
+      <script src="https://api.wcrada.com/js/form_embed.js"></script>
+      <div class="card formcard">
+        <span class="eyebrow">Secure your seat</span>
+        <h2>Your details &amp; payment</h2>
+        <div style="height:14px"></div>
+
+        <div class="formslot">
+          <iframe
+            src="https://api.wcrada.com/widget/form/uO42pohbYMgTPHgiU4IZ"
+            style="width:100%;min-height:982px;border:none"
+            id="inline-uO42pohbYMgTPHgiU4IZ"
+            data-layout="{'id':'INLINE'}"
+            data-trigger-type="alwaysShow"
+            data-trigger-value=""
+            data-activation-type="alwaysActivated"
+            data-activation-value=""
+            data-deactivation-type="neverDeactivate"
+            data-deactivation-value=""
+            data-form-name="AI Boost Form"
+            data-height="982"
+            data-layout-iframe-id="inline-uO42pohbYMgTPHgiU4IZ"
+            data-form-id="uO42pohbYMgTPHgiU4IZ"
+            title="AI Boost Form"
+          ></iframe>
+        </div>
+
+        <div class="formnote">By continuing you start a $700/mo subscription, billed monthly. Cancel anytime.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    /* seats-left: how many founding seats remain (0–10) */
+    var SEATS_LEFT = 10;
+    var el = document.getElementById('seatsLeft');
+    if(el) el.textContent = Math.max(0, Math.min(10, SEATS_LEFT));
+  })();
+  </script>
+</section>
