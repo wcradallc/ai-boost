@@ -1,0 +1,473 @@
+<!--
+  WTMP — AI Boost "Pick Your First Agent" POST-PAYMENT page (step 3 of 4).
+  Funnel flow: ai-boost-2-page.html (payment) → THIS PAGE (pick an agent) →
+  ai-boost-4-page.html (final thank-you).
+
+  Modeled on the "Agent-a-Month" catalog page pattern (client picks one
+  agent per month from a library), reskinned to the AI Boost / WTMP brand
+  used in ai-boost-2-page.html.
+
+  IMPORTANT — why the name/email fields are blank by default:
+  GHL does NOT resolve {{contact.*}} merge tags inside a raw Custom
+  HTML/Custom Code block (merge tags only get processed by GHL's own
+  native elements — forms, emails, redirect-URL fields — not arbitrary
+  pasted HTML). Hardcoding {{contact.first_name}} etc. into an input's
+  value shows the visitor the literal, un-replaced text, which is the bug
+  you saw. Instead, this page:
+    (a) leaves the fields blank for the visitor to fill in themselves
+        (always works, zero GHL configuration needed), and
+    (b) will also read name/email/phone/contact_id from the page URL's
+        query string if present (?first_name=...&last_name=...&email=...
+        &phone=...&contact_id=...) and use those to prefill instead.
+  For (b) to actually populate: on the AI Boost Form (page 2), open
+  Settings → Actions → Redirect URL, and set it to something like
+    https://go.wtmarketingpros.com/choose-your-first-ai-agent?first_name={{first_name}}&last_name={{last_name}}&email={{email}}&phone={{phone}}&contact_id={{contact.id}}
+  GHL resolves those tokens at redirect time because it's your own
+  form's redirect setting (not raw HTML). If your GHL version doesn't
+  support field tokens there, skip it — the fields just stay blank and
+  the visitor types their info, which is a perfectly normal UX.
+
+  HOW TO WIRE UP SUBMISSION + THE NEXT PAGE:
+  1. Paste this whole block into a Custom Code / Custom HTML element on
+     the page your Order Form redirects to after payment
+     (https://go.wtmarketingpros.com/choose-your-first-ai-agent).
+  2. In GHL, go to Automation → Workflows → New Workflow → Trigger =
+     "Inbound Webhook". Save it, copy the generated webhook URL, and paste
+     it into WEBHOOK_URL below (search for that constant near the bottom).
+  3. In that same workflow, add actions to act on the payload this page
+     sends ({contact_id, email, name, phone, agent_id, agent_name,
+     agent_category, notes}): e.g. "Find/Update Contact" by contact_id or
+     email, add a tag like "agent-pick: <agent_name>", then an internal
+     notification (email/SMS/Slack) to your team so someone follows up.
+  4. Build a 4th page (ai-boost-4-page.html, in this same repo) with the
+     final "thank you" message, publish it, and paste its live URL into
+     REDIRECT_URL below. Once set, submitting the pick sends the visitor
+     straight there instead of showing the inline success popup.
+  5. This page is self-contained — no dependency on any other file. Edit
+     the AGENTS array below to change the catalog; edit contact/footer
+     text directly in the HTML.
+  6. Self-contained, scoped under #ab-kickoff so it is safe to place
+     alongside other custom code blocks on the same page.
+-->
+<section id="ab-kickoff" aria-label="Pick your first AI Boost agent">
+  <style>
+    #ab-kickoff{
+      --bg:#f6f6f3;--surface:#fff;--border:#e7e6e1;--border-strong:#d7d6cf;
+      --ink:#1b1c19;--ink-soft:#54544d;--ink-faint:#8b8b82;
+      --green:#1f9d3f;--green-deep:#178233;--green-tint:#e9f6ec;
+      --amber:#ef9f01;--amber-deep:#cf8a00;--amber-tint:#fdf1d8;--night:#13211a;
+      --font:'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color:var(--ink);background:var(--bg);font-family:var(--font);line-height:1.55;
+      -webkit-font-smoothing:antialiased;display:block;width:100%;
+    }
+    @media (prefers-color-scheme: dark){
+      #ab-kickoff{--bg:#16171a;--surface:#1e2024;--border:#2e3136;--border-strong:#3a3d43;
+        --ink:#f0efe9;--ink-soft:#c0bfb6;--ink-faint:#8d8d84;--green:#3cc25c;--green-deep:#2ea34a;
+        --green-tint:#17321f;--amber:#f2ab24;--amber-deep:#d9950f;--amber-tint:#3a2f16;--night:#0e1813;}
+    }
+    :root[data-theme="dark"] #ab-kickoff{--bg:#16171a;--surface:#1e2024;--border:#2e3136;--border-strong:#3a3d43;
+      --ink:#f0efe9;--ink-soft:#c0bfb6;--ink-faint:#8d8d84;--green:#3cc25c;--green-deep:#2ea34a;
+      --green-tint:#17321f;--amber:#f2ab24;--amber-deep:#d9950f;--amber-tint:#3a2f16;--night:#0e1813;}
+    :root[data-theme="light"] #ab-kickoff{--bg:#f6f6f3;--surface:#fff;--border:#e7e6e1;--border-strong:#d7d6cf;
+      --ink:#1b1c19;--ink-soft:#54544d;--green:#1f9d3f;--green-deep:#178233;--green-tint:#e9f6ec;
+      --amber:#ef9f01;--amber-deep:#cf8a00;--amber-tint:#fdf1d8;--night:#13211a;}
+
+    #ab-kickoff *{box-sizing:border-box;}
+    #ab-kickoff .wrap{max-width:1100px;margin:0 auto;padding:0 20px;}
+
+    /* hero */
+    #ab-kickoff .hero{background:var(--night);color:#eef3ef;text-align:center;}
+    #ab-kickoff .hero .wrap{padding:30px 20px 32px;}
+    #ab-kickoff .brandrow{display:inline-flex;align-items:center;gap:9px;color:#bcd0c2;font-size:12.5px;font-weight:600;}
+    #ab-kickoff .brandrow .dot{width:22px;height:22px;border-radius:6px;background:var(--green);display:inline-grid;place-items:center;color:#fff;font-weight:800;font-size:12px;}
+    /* top-of-page payment confirmation banner */
+    #ab-kickoff .paidbanner{background:var(--green);color:#fff;text-align:center;}
+    #ab-kickoff .paidbanner .wrap{padding:12px 20px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;}
+    #ab-kickoff .paidbanner .check{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.22);
+      display:grid;place-items:center;}
+    #ab-kickoff .paidbanner .check svg{width:13px;height:13px;color:#fff;}
+    #ab-kickoff .paidbanner b{font-size:14.5px;font-weight:800;}
+    #ab-kickoff .paidbanner span.detail{font-size:13.5px;font-weight:600;color:#eafff0;}
+    #ab-kickoff .hero h1{font-size:clamp(24px,4vw,36px);font-weight:900;letter-spacing:-.03em;margin:14px 0 0;text-wrap:balance;color:#fff;}
+    #ab-kickoff .hero p.sub{max-width:640px;margin:12px auto 0;font-size:14.5px;color:#c7d4cc;}
+    #ab-kickoff .steps{display:flex;gap:8px;justify-content:center;margin-top:18px;font-size:12px;color:#9fb3a4;flex-wrap:wrap;}
+    #ab-kickoff .steps b{color:#eef3ef;}
+    #ab-kickoff .steps .done{color:var(--green);}
+
+    /* sticky toolbar */
+    #ab-kickoff .toolbar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border);
+      box-shadow:0 2px 10px rgba(0,0,0,.04);}
+    #ab-kickoff .toolbar .inner{padding:12px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;}
+    #ab-kickoff .status{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--ink-soft);}
+    #ab-kickoff .status .pulse{width:8px;height:8px;border-radius:50%;background:var(--border-strong);flex:none;}
+    #ab-kickoff .status.picked .pulse{background:var(--green);}
+    #ab-kickoff .status.picked b{color:var(--green-deep);}
+    #ab-kickoff .cats{display:flex;flex-wrap:wrap;gap:7px;}
+    #ab-kickoff .cats button{border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-soft);
+      font:inherit;font-size:12.5px;font-weight:650;padding:6px 13px;border-radius:999px;cursor:pointer;transition:.15s;}
+    #ab-kickoff .cats button:hover{border-color:var(--green);color:var(--green-deep);}
+    #ab-kickoff .cats button.active{background:var(--green);border-color:var(--green);color:#fff;}
+    #ab-kickoff .lockbtn{border:none;background:var(--amber);color:#241a00;font:inherit;font-weight:800;font-size:13.5px;
+      padding:10px 20px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:.15s;box-shadow:0 1px 0 rgba(0,0,0,.05);}
+    #ab-kickoff .lockbtn:hover:not(:disabled){filter:brightness(1.06);}
+    #ab-kickoff .lockbtn:disabled{opacity:.4;cursor:not-allowed;}
+
+    /* recommendation note */
+    #ab-kickoff .rec{text-align:center;font-size:13px;font-weight:650;color:var(--amber-deep);font-style:italic;padding:16px 0 0;}
+
+    /* category groups */
+    #ab-kickoff .catgroup{padding-top:30px;}
+    #ab-kickoff .catgroup:first-of-type{padding-top:22px;}
+    #ab-kickoff .catrow{display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+    #ab-kickoff .catrow .line{height:1px;flex:1;background:linear-gradient(to right,var(--green),transparent);}
+    #ab-kickoff .catrow .line.rev{background:linear-gradient(to left,var(--green),transparent);}
+    #ab-kickoff .catrow h2{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--green-deep);white-space:nowrap;margin:0;}
+
+    #ab-kickoff .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;}
+
+    #ab-kickoff .card{position:relative;display:flex;align-items:flex-start;gap:13px;padding:16px 17px;border-radius:12px;
+      border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:.15s;}
+    #ab-kickoff .card:hover{border-color:var(--green-deep);box-shadow:0 2px 10px rgba(0,0,0,.05);transform:translateY(-1px);}
+    #ab-kickoff .card.sel{border-color:var(--green);background:var(--green-tint);box-shadow:0 2px 10px rgba(0,0,0,.05);}
+    #ab-kickoff .box{flex:none;width:19px;height:19px;border-radius:5px;border:2px solid var(--border-strong);margin-top:2px;
+      display:grid;place-items:center;transition:.15s;}
+    #ab-kickoff .card.sel .box{background:var(--green);border-color:var(--green);}
+    #ab-kickoff .box svg{width:11px;height:11px;color:#fff;display:none;}
+    #ab-kickoff .card.sel .box svg{display:block;}
+    #ab-kickoff .cbody{flex:1;min-width:0;}
+    #ab-kickoff .ctop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:5px;}
+    #ab-kickoff .ctop h3{font-size:14.5px;font-weight:800;margin:0;letter-spacing:-.01em;}
+    #ab-kickoff .ctop h3 .num{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--ink-faint);font-weight:600;margin-right:5px;}
+    #ab-kickoff .badge{flex:none;display:inline-flex;align-items:center;font-size:11px;font-weight:800;color:var(--amber-deep);
+      background:var(--amber-tint);border:1px solid rgba(207,138,0,.25);border-radius:999px;padding:2px 9px;white-space:nowrap;}
+    #ab-kickoff .badgewrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;}
+    #ab-kickoff .badgecap{font-size:9px;color:var(--ink-faint);font-weight:600;}
+    #ab-kickoff .cdesc{font-size:12.8px;color:var(--ink-soft);margin:0;}
+
+    /* custom-agent CTA */
+    #ab-kickoff .customcta{margin-top:34px;padding:26px;border:1.5px dashed var(--green);border-radius:14px;
+      background:var(--green-tint);text-align:center;}
+    #ab-kickoff .customcta h3{font-size:17px;font-weight:800;margin:0 0 6px;}
+    #ab-kickoff .customcta p{font-size:13.5px;color:var(--ink-soft);max-width:520px;margin:0 auto 16px;}
+    #ab-kickoff .customcta a{display:inline-block;background:var(--green);color:#fff;font-weight:800;font-size:13.5px;
+      padding:11px 22px;border-radius:9px;text-decoration:none;}
+    #ab-kickoff .customcta a:hover{filter:brightness(1.06);}
+
+    /* footer */
+    #ab-kickoff footer{margin-top:36px;padding:24px 0 40px;text-align:center;font-size:12.5px;color:var(--ink-faint);}
+    #ab-kickoff footer b{color:var(--ink);}
+
+    /* modal */
+    #ab-kickoff .backdrop{position:fixed;inset:0;background:rgba(10,12,10,.55);display:none;align-items:center;
+      justify-content:center;padding:20px;z-index:100;}
+    #ab-kickoff .backdrop.show{display:flex;}
+    #ab-kickoff .modal{width:100%;max-width:440px;background:var(--surface);border-radius:16px;border:1px solid var(--border);
+      box-shadow:0 20px 60px rgba(0,0,0,.25);padding:26px;max-height:90vh;overflow:auto;}
+    #ab-kickoff .modal h3{font-size:18px;font-weight:800;margin:0 0 4px;}
+    #ab-kickoff .modal .pick{font-size:13.5px;color:var(--green-deep);font-weight:700;margin-bottom:14px;}
+    #ab-kickoff .modal label{display:block;font-size:11.5px;font-weight:750;letter-spacing:.03em;text-transform:uppercase;
+      color:var(--ink-faint);margin:12px 0 5px;}
+    #ab-kickoff .modal input,#ab-kickoff .modal textarea{width:100%;font:inherit;font-size:14px;padding:9px 11px;
+      border-radius:8px;border:1px solid var(--border-strong);background:var(--bg);color:var(--ink);}
+    #ab-kickoff .modal textarea{resize:vertical;min-height:64px;}
+    #ab-kickoff .modal .row{display:flex;gap:14px;margin-top:20px;}
+    #ab-kickoff .modal .row button{flex:1;font:inherit;font-weight:800;font-size:13.5px;padding:11px;border-radius:9px;
+      cursor:pointer;border:1px solid var(--border-strong);}
+    #ab-kickoff .modal .cancel{background:var(--surface);color:var(--ink-soft);}
+    #ab-kickoff .modal .confirm{background:var(--green);color:#fff;border-color:var(--green);}
+    #ab-kickoff .modal .confirm:disabled{opacity:.5;cursor:not-allowed;}
+    #ab-kickoff .modal .err{font-size:12.5px;color:#c0392b;margin-top:8px;display:none;}
+
+    #ab-kickoff .successicon{width:52px;height:52px;border-radius:50%;background:var(--green-tint);border:1px solid var(--green);
+      display:grid;place-items:center;margin:0 auto 14px;}
+    #ab-kickoff .successicon svg{width:26px;height:26px;color:var(--green-deep);}
+    #ab-kickoff .modal.success{text-align:center;}
+    #ab-kickoff .modal.success p{font-size:13.5px;color:var(--ink-soft);margin:0 0 20px;}
+    #ab-kickoff .modal.success button{width:100%;background:var(--green);color:#fff;border:none;font:inherit;font-weight:800;
+      font-size:13.5px;padding:11px;border-radius:9px;cursor:pointer;}
+
+    @media (max-width:640px){#ab-kickoff .toolbar .inner{flex-direction:column;align-items:stretch;}
+      #ab-kickoff .cats{order:2;}#ab-kickoff .status{order:1;}#ab-kickoff .lockbtn{order:3;width:100%;}}
+    @media (prefers-reduced-motion: reduce){#ab-kickoff *{transition:none!important;}}
+  </style>
+
+  <!-- PAYMENT CONFIRMATION BANNER (first thing the visitor sees) -->
+  <div class="paidbanner">
+    <div class="wrap">
+      <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
+      <b>Payment successful!</b>
+      <span class="detail">You're officially an AI Boost member — let's pick your first agent below.</span>
+    </div>
+  </div>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="wrap">
+      <div class="brandrow"><span class="dot">W</span> Window Treatment Marketing Pros</div>
+      <h1>Welcome. Let's build your first agent.</h1>
+      <p class="sub">As an AI Boost member, you get one custom AI agent built &amp; deployed for your business every month. Browse the library below, pick the one you want first, and lock it in — we'll reach out within one business day to kick off setup.</p>
+      <div class="steps"><span class="done">✓ Seat secured</span> &nbsp;›&nbsp; <span class="done">✓ Payment confirmed</span> &nbsp;›&nbsp; <b>3. Pick your first agent</b></div>
+    </div>
+  </div>
+
+  <!-- STICKY TOOLBAR -->
+  <div class="toolbar">
+    <div class="wrap inner">
+      <div class="status" id="abStatus"><span class="pulse"></span><span id="abStatusText">No agent selected yet</span></div>
+      <div class="cats" id="abCats"></div>
+      <button class="lockbtn" id="abLockBtn" disabled>Lock In My Selection →</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <p class="rec">We recommend starting with Executive Productivity — these agents deliver immediate daily value with the fastest setup.</p>
+
+    <div id="abCatalog"></div>
+
+    <div class="customcta">
+      <h3>Have a need for an agent not listed?</h3>
+      <p>We build custom agents for any repeatable business process. If you can describe it, we can automate it.</p>
+      <a href="#" id="abCustomLink">Let's Discuss Your Custom Agent</a>
+    </div>
+
+    <footer>
+      <div><b>Window Treatment Marketing Pros</b> — AI Boost</div>
+      <div>Questions? Email <b>support@wcrada.com</b></div>
+      <div>© <span id="abYear"></span> Window Treatment Marketing Pros. All rights reserved.</div>
+    </footer>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div class="backdrop" id="abBackdrop1">
+    <div class="modal">
+      <h3>Lock in your pick</h3>
+      <div class="pick" id="abPickLine"></div>
+      <p style="font-size:13px;color:var(--ink-soft);margin:0 0 4px;">Your selection is sent directly to our team so we can kick off setup.</p>
+      <form id="abForm">
+        <label for="abName">Your name</label>
+        <input id="abName" type="text" required placeholder="Full name">
+        <label for="abEmail">Email</label>
+        <input id="abEmail" type="email" required placeholder="you@company.com">
+        <label for="abNotes">Anything we should know? (optional)</label>
+        <textarea id="abNotes" placeholder="Tools you use, timelines, special requests..."></textarea>
+        <div class="err" id="abErr">Something went wrong — please try again, or email support@wcrada.com.</div>
+        <div class="row">
+          <button type="button" class="cancel" id="abCancelBtn">Cancel</button>
+          <button type="submit" class="confirm" id="abConfirmBtn">Confirm my pick</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SUCCESS MODAL -->
+  <div class="backdrop" id="abBackdrop2">
+    <div class="modal success">
+      <div class="successicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>
+      <h3>You're all set!</h3>
+      <p>We've got your pick — <b id="abSuccessAgent"></b>. Our team will reach out within one business day to kick off setup.</p>
+      <button id="abCloseSuccess">Done</button>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    // ---- CONFIG ---------------------------------------------------------
+    // Paste your GHL "Inbound Webhook" trigger URL here (Automation → Workflows).
+    var WEBHOOK_URL = "https://services.leadconnectorhq.com/hooks/DD91RiyvEgyBM6E3F5A3/webhook-trigger/d4a69dfe-b2fd-4585-b975-8e38bff90294";
+    // Once ai-boost-4-page.html is published, paste its live URL here. Leave
+    // as-is and this page falls back to an inline "You're all set!" popup.
+    var REDIRECT_URL = "https://go.wtmarketingpros.com/agent-picked";
+    var CUSTOM_AGENT_HREF = "mailto:support@wcrada.com?subject=Custom%20AI%20Boost%20agent%20request";
+    // -----------------------------------------------------------------------
+
+    function getQueryParam(names){
+      var params = new URLSearchParams(window.location.search);
+      for (var i = 0; i < names.length; i++){
+        var v = params.get(names[i]);
+        if (v && v.indexOf('{{') === -1) return v.trim();
+      }
+      return '';
+    }
+
+    var prefill = {
+      firstName: getQueryParam(['first_name', 'firstName']),
+      lastName: getQueryParam(['last_name', 'lastName']),
+      email: getQueryParam(['email']),
+      phone: getQueryParam(['phone']),
+      contactId: getQueryParam(['contact_id', 'contactId'])
+    };
+    prefill.name = (prefill.firstName + ' ' + prefill.lastName).trim();
+
+    var CATEGORY_ORDER = ["Executive Productivity","Sales & Revenue","Internal Operations",
+      "Growth & Visibility","Customer Experience","Intelligence & Strategy","Advanced Operations"];
+
+    var AGENTS = [{"id":1,"name":"The Morning Briefing","description":"Summarizes all inbox activity into a morning and afternoon digest so you touch email twice — not 50 times. Prioritizes by urgency and flags items needing response.","value":"$25K–$50K/yr","ease":10,"category":"Executive Productivity"},{"id":2,"name":"The Monday Snapshot","description":"Compiles a single-page 'state of the business' brief from CRM, email, calendar, and project tools every Monday morning. Optionally connects to QuickBooks Online for real-time financial data. One page. Everything that matters.","value":"$15K–$25K/yr","ease":10,"category":"Executive Productivity"},{"id":3,"name":"The Calendar Commander","description":"Reports your daily agenda, prep requirements, travel logistics, and looks ahead 14 days to flag conflicts, deadlines, and opportunities to prepare.","value":"$15K–$30K/yr","ease":10,"category":"Executive Productivity"},{"id":4,"name":"The Call Catcher","description":"Transcribes your recorded calls, summarizes key points, flags urgent items, and logs everything to your CRM automatically. Nothing falls through the cracks.","value":"$10K–$25K/yr","ease":9,"category":"Executive Productivity"},{"id":5,"name":"The Commitment Tracker","description":"Ingests all meeting transcripts from your existing notetaker (Read, Fathom, Otter, etc.) and extracts commitments, decisions, deadlines, and open questions. Routes action items to responsible team members. Flags overdue promises. Produces a weekly Commitments Report.","value":"$25K–$50K/yr","ease":8,"category":"Executive Productivity"},{"id":6,"name":"The Internal Writer","description":"A custom-trained GPT built on your brand voice, terminology, and past communications. Drafts internal memos, team updates, policy documents, SOPs, and business correspondence in your voice — not generic AI. Learns and improves over time.","value":"$20K–$50K/yr","ease":8,"category":"Executive Productivity"},{"id":7,"name":"The Proposal Machine","description":"Pulls from past proposals, pricing templates, and client context to draft custom proposals in minutes instead of hours. Consistent formatting, accurate pricing, professional presentation.","value":"$30K–$60K/yr","ease":7,"category":"Sales & Revenue"},{"id":8,"name":"The Cold Outreach Personalizer","description":"Takes your lead list and crafts hyper-personalized first-touch emails using research on each prospect's business, recent news, and likely pain points. Every email feels hand-written.","value":"$40K–$65K/yr","ease":7,"category":"Sales & Revenue"},{"id":9,"name":"The Call Prep Briefer","description":"Before every sales call, researches the prospect and delivers a one-page brief: company info, recent news, likely pain points, decision-maker profiles, and suggested talking points.","value":"$20K–$40K/yr","ease":8,"category":"Sales & Revenue"},{"id":10,"name":"The Win/Loss Analyst","description":"After every closed deal (won or lost), documents why. Identifies patterns across wins and losses — pricing objections, competitor mentions, feature gaps, timing issues. Delivers quarterly insights.","value":"$30K–$75K/yr","ease":7,"category":"Sales & Revenue"},{"id":11,"name":"The Milestone Touchpoint Agent","description":"Tracks client anniversaries, contract renewals, project completions, and business milestones. Triggers personalized outreach at exactly the right moment to deepen relationships.","value":"$15K–$40K/yr","ease":8,"category":"Sales & Revenue"},{"id":12,"name":"The Lead Prospector","description":"Defines your Ideal Customer Profile, then systematically scrapes public sources (directories, events, associations, LinkedIn) to build targeted prospect lists with contact info and relevance scores. Fresh leads weekly.","value":"$30K–$100K/yr","ease":7,"category":"Sales & Revenue"},{"id":13,"name":"The Referral Activator","description":"Identifies your happiest clients (based on engagement, tenure, NPS) and triggers personalized referral requests at optimal moments. Tracks referral sources and rewards.","value":"$25K–$75K/yr","ease":7,"category":"Sales & Revenue"},{"id":14,"name":"The Upsell Spotter","description":"Analyzes existing client accounts for expansion opportunities — services they don't use, problems they've mentioned, growth signals. Alerts your team with specific recommendations.","value":"$40K–$100K/yr","ease":6,"category":"Sales & Revenue"},{"id":15,"name":"The Lead Qualifier","description":"Scores every inbound lead against your Ideal Customer Profile — company size, industry, budget signals, engagement behavior. Routes hot leads immediately. Nurtures warm leads. Archives cold ones.","value":"$40K–$100K/yr","ease":7,"category":"Sales & Revenue"},{"id":16,"name":"The Onboarding Conductor","description":"When a new employee starts, triggers a structured 90-day onboarding sequence: welcome materials, training schedules, check-ins at Day 1/7/30/90, and alerts HR to incomplete steps.","value":"$15K–$35K/yr","ease":7,"category":"Internal Operations"},{"id":17,"name":"The Knowledge Librarian","description":"Builds and maintains a searchable internal knowledge base from scattered docs, Slack messages, emails, and meeting notes. Team members ask questions in natural language and get instant, sourced answers.","value":"$25K–$60K/yr","ease":6,"category":"Internal Operations"},{"id":18,"name":"The SaaS Auditor","description":"Identifies every recurring software subscription from bank/card statements. Cross-references with actual usage. Flags duplicates, underused tools, and cheaper alternatives. Runs quarterly.","value":"$10K–$40K/yr","ease":8,"category":"Internal Operations"},{"id":19,"name":"The SOP Documenter","description":"Watches how tasks are actually performed (via recordings, chat logs, or interviews) and auto-generates step-by-step SOPs. Keeps them updated when processes change. Eliminates tribal knowledge risk.","value":"$20K–$40K/yr","ease":6,"category":"Internal Operations"},{"id":20,"name":"The Pulse Reader","description":"Sends a 3-question async check-in to every team member weekly. Analyzes sentiment trends over time. Alerts leadership to burnout signals or morale dips before they become turnover.","value":"$15K–$50K/yr","ease":9,"category":"Internal Operations"},{"id":21,"name":"The Contract Watchdog","description":"Monitors all vendor contracts, subscription renewals, and lease dates. Alerts 60/30/15 days before auto-renewals. Provides a brief on whether to renew, renegotiate, or cancel.","value":"$10K–$30K/yr","ease":8,"category":"Internal Operations"},{"id":22,"name":"The Meeting-to-CRM Bridge","description":"After every client or prospect meeting, captures key details from notes/transcripts and auto-updates CRM fields — contact info, deal stage, next steps, tasks. Your CRM stays current without manual entry.","value":"$20K–$40K/yr","ease":7,"category":"Internal Operations"},{"id":23,"name":"The Email Template Factory","description":"Analyzes your most effective past emails and creates a library of templatized responses for common scenarios — proposals, follow-ups, objection handling, scheduling. Personalized in seconds.","value":"$10K–$25K/yr","ease":9,"category":"Internal Operations"},{"id":24,"name":"The Opportunity Scout","description":"Researches conferences, speaking events, awards, and partnership opportunities matching your criteria. Delivers 25–50 vetted opportunities per week with organizer contacts, deadlines, and relevance scores.","value":"$40K–$75K/yr","ease":7,"category":"Growth & Visibility"},{"id":25,"name":"The Press Agent","description":"Takes a trigger event (new hire, award, product launch, milestone) and generates an AP-style press release. Identifies relevant media contacts and submits to distribution channels. Tracks pickup.","value":"$24K–$60K/yr","ease":7,"category":"Growth & Visibility"},{"id":26,"name":"The Competitive Eye","description":"Monitors competitors' websites, job postings, press releases, social media, and review sites weekly. Delivers a structured briefing: what they launched, who they hired, what customers are saying.","value":"$25K–$60K/yr","ease":7,"category":"Growth & Visibility"},{"id":27,"name":"The Pricing Strategist","description":"Monitors competitor pricing pages, industry benchmarks, and market positioning weekly. Alerts when competitors change pricing. Provides quarterly recommendations on adjustments and packaging.","value":"$50K–$150K/yr","ease":6,"category":"Growth & Visibility"},{"id":28,"name":"The RFP Drafter","description":"When an RFP or bid opportunity is identified, pulls from your capabilities library, past wins, and pricing to draft a complete response. You review and submit — not write from scratch.","value":"$60K–$120K/yr","ease":6,"category":"Growth & Visibility"},{"id":30,"name":"The Testimonial Harvester","description":"Identifies your happiest clients from engagement data and NPS scores. Sends personalized requests for testimonials/case studies at optimal moments. Formats responses for website, proposals, and social.","value":"$15K–$40K/yr","ease":8,"category":"Growth & Visibility"},{"id":31,"name":"The Partnership Matchmaker","description":"Identifies complementary businesses that serve your same audience but aren't competitors. Researches fit, drafts outreach, and proposes co-marketing or referral arrangements.","value":"$30K–$80K/yr","ease":6,"category":"Growth & Visibility"},{"id":32,"name":"The Support Concierge","description":"A trained chatbot on your website that handles 60–80% of inbound questions using your FAQs, policies, and product info. Escalates complex issues to a human with full context attached.","value":"$30K–$60K/yr","ease":6,"category":"Customer Experience"},{"id":33,"name":"The Self-Service Guide","description":"A conversational AI that lets your customers self-serve answers about products, services, policies, and how-tos — trained on your actual documentation. Reduces support load dramatically.","value":"$20K–$50K/yr","ease":6,"category":"Customer Experience"},{"id":34,"name":"The Reputation Sentinel","description":"Scans the web daily for mentions of your business, owner name, key products, or brand terms across news, social, forums, and review sites. Alerts immediately on negative mentions so you can respond fast.","value":"$15K–$50K/yr","ease":7,"category":"Customer Experience"},{"id":35,"name":"The Churn Predictor","description":"Analyzes engagement patterns, support interactions, and usage data to flag clients at risk of leaving — 30–60 days before they actually churn. Triggers retention outreach automatically.","value":"$50K–$150K/yr","ease":5,"category":"Customer Experience"},{"id":36,"name":"The Journey Mapper","description":"Analyzes all customer touchpoints (first visit → lead → sale → onboarding → retention) and identifies where people drop off or have friction. Delivers quarterly journey maps with specific fix recommendations.","value":"$40K–$100K/yr","ease":5,"category":"Customer Experience"},{"id":37,"name":"The FAQ Refresher","description":"Monitors support tickets, chat transcripts, and common questions. Identifies new FAQs that should exist but don't. Drafts answers and suggests additions. Keeps FAQ content perpetually current.","value":"$10K–$25K/yr","ease":8,"category":"Customer Experience"},{"id":38,"name":"The Revenue Narrator","description":"Takes raw dashboard data and writes a human-readable narrative: what happened this month, why it matters, what to do next. Turns numbers into stories the owner actually reads and acts on.","value":"$20K–$40K/yr","ease":7,"category":"Intelligence & Strategy"},{"id":39,"name":"The QBR Prep Agent","description":"2 weeks before each Quarterly Business Review, assembles all relevant data, drafts talking points, identifies wins to celebrate and problems to address, and prepares a structured agenda.","value":"$15K–$30K/yr","ease":7,"category":"Intelligence & Strategy"},{"id":40,"name":"The Daily Revenue Pulse","description":"Delivers a morning text or email with yesterday's revenue, orders, top-selling products/services, and comparison to same day last week/month/year. The owner's first data point of the day.","value":"$10K–$20K/yr","ease":9,"category":"Intelligence & Strategy"},{"id":41,"name":"The Trend Spotter","description":"Monitors industry publications, social conversations, and market data for emerging trends relevant to your business. Delivers a weekly brief: what's changing, what it means, and what to do about it.","value":"$20K–$50K/yr","ease":7,"category":"Intelligence & Strategy"},{"id":42,"name":"The Client Reporting Portal","description":"Auto-generates branded, client-facing performance reports on a set schedule. Pulls from connected data sources and formats into a clean, shareable format delivered via email or portal link.","value":"$25K–$50K/yr","ease":6,"category":"Intelligence & Strategy"},{"id":43,"name":"The Process Runner","description":"Loaded with your SOPs. When a team member starts any process, this agent walks them through it step by step, confirms completion, logs the outcome, and flags deviations. Ensures consistency at scale.","value":"$20K–$40K/yr","ease":7,"category":"Advanced Operations"},{"id":44,"name":"The Advisor on Demand","description":"A role-aware internal expert. Knows who's asking (their role, responsibilities, context) and provides expert-level guidance on demand. Sales gets pitch coaching. Ops gets process advice. All grounded in company knowledge.","value":"$25K–$60K/yr","ease":6,"category":"Advanced Operations"},{"id":45,"name":"The Inventory Optimizer","description":"Monitors inventory levels and sales velocity. Alerts when items approach reorder points, flags slow-moving stock, and recommends order quantities based on seasonal trends and lead times.","value":"$20K–$60K/yr","ease":6,"category":"Advanced Operations"},{"id":46,"name":"The Talent Scout","description":"When a position opens, drafts the job posting, distributes it to the right platforms, and scrapes LinkedIn/Indeed for passive candidates matching the role profile. Delivers a shortlist with relevance scores.","value":"$20K–$60K/yr","ease":6,"category":"Advanced Operations"},{"id":47,"name":"The Training Navigator","description":"Tracks each team member's role, tenure, skill gaps, and career goals. Recommends specific courses, certifications, or learning paths quarterly. Alerts managers when team members complete milestones.","value":"$15K–$40K/yr","ease":7,"category":"Advanced Operations"},{"id":48,"name":"The Grant Hunter","description":"Configured with your business profile (industry, size, location, certifications). Scrapes grant databases and RFP portals weekly. Delivers a filtered summary of matches with deadlines and eligibility notes.","value":"$50K–$200K/yr","ease":6,"category":"Advanced Operations"},{"id":49,"name":"The Trade Show Closer","description":"After any event or trade show, processes all collected leads. Segments by engagement level. Triggers personalized follow-up sequences within 24 hours while you're still top of mind.","value":"$30K–$80K/yr","ease":7,"category":"Advanced Operations"},{"id":50,"name":"The Alumni Reactivator","description":"Identifies past clients who haven't engaged in 6–12 months. Researches what's changed in their business. Triggers personalized re-engagement with specific, relevant value propositions.","value":"$40K–$100K/yr","ease":7,"category":"Advanced Operations"},{"id":51,"name":"The Sentiment Radar","description":"Analyzes all customer-facing communications (support tickets, reviews, social mentions, survey responses) and produces a monthly sentiment report with trending themes and early warning signals.","value":"$20K–$50K/yr","ease":6,"category":"Advanced Operations"},{"id":52,"name":"The Scheduling Optimizer","description":"Analyzes team workload, project deadlines, and capacity. Recommends optimal task assignments and flags resource conflicts before they become bottlenecks. Keeps projects on track without micromanagement.","value":"$25K–$50K/yr","ease":5,"category":"Advanced Operations"},{"id":53,"name":"The Compliance Watchdog","description":"Monitors regulatory changes, industry standards, and legal updates relevant to your business. Alerts the appropriate team member when action is needed. Prevents costly compliance failures.","value":"$20K–$100K/yr","ease":6,"category":"Advanced Operations"},{"id":54,"name":"The Vendor Negotiator","description":"Before any vendor renewal, researches competitive alternatives, benchmarks pricing, and drafts a negotiation brief with specific talking points and leverage positions. Saves money on every renewal.","value":"$15K–$50K/yr","ease":6,"category":"Advanced Operations"},{"id":55,"name":"The Exit Interview Analyst","description":"When an employee leaves, triggers a structured digital exit interview. Analyzes responses across all departures to identify systemic issues. Delivers quarterly retention intelligence reports.","value":"$20K–$60K/yr","ease":7,"category":"Advanced Operations"}];
+
+    document.getElementById('abCustomLink').href = CUSTOM_AGENT_HREF;
+    document.getElementById('abYear').textContent = new Date().getFullYear();
+
+    var root = document.getElementById('ab-kickoff') || document.currentScript.closest('#ab-kickoff');
+    var catalogEl = document.getElementById('abCatalog');
+    var catsEl = document.getElementById('abCats');
+    var statusEl = document.getElementById('abStatus');
+    var statusTextEl = document.getElementById('abStatusText');
+    var lockBtn = document.getElementById('abLockBtn');
+    var activeCategory = 'All';
+    var selectedId = null;
+
+    function byCategory(cat){
+      return AGENTS.filter(function(a){ return cat === 'All' || a.category === cat; });
+    }
+
+    function renderCats(){
+      var cats = ['All'].concat(CATEGORY_ORDER);
+      catsEl.innerHTML = '';
+      cats.forEach(function(c){
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = c;
+        if (c === activeCategory) btn.className = 'active';
+        btn.addEventListener('click', function(){ activeCategory = c; renderCats(); renderCatalog(); });
+        catsEl.appendChild(btn);
+      });
+    }
+
+    function cardHtml(agent){
+      var sel = agent.id === selectedId;
+      return '' +
+        '<div class="card' + (sel ? ' sel' : '') + '" data-id="' + agent.id + '" role="checkbox" aria-checked="' + sel + '" tabindex="0">' +
+          '<div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>' +
+          '<div class="cbody">' +
+            '<div class="ctop">' +
+              '<h3><span class="num">#' + agent.id + '</span>' + escapeHtml(agent.name) + '</h3>' +
+              '<div class="badgewrap"><span class="badge">' + escapeHtml(agent.value) + '</span><span class="badgecap">est. value of time saved</span></div>' +
+            '</div>' +
+            '<p class="cdesc">' + escapeHtml(agent.description) + '</p>' +
+          '</div>' +
+        '</div>';
+    }
+
+    function renderCatalog(){
+      var cats = activeCategory === 'All' ? CATEGORY_ORDER : [activeCategory];
+      var html = '';
+      cats.forEach(function(cat, idx){
+        var items = byCategory(cat).slice().sort(function(a,b){ return (b.ease||0) - (a.ease||0); });
+        if (!items.length) return;
+        html += '<div class="catgroup">' +
+          '<div class="catrow"><div class="line"></div><h2>' + escapeHtml(cat) + '</h2><div class="line rev"></div></div>' +
+          '<div class="grid">' + items.map(cardHtml).join('') + '</div>' +
+        '</div>';
+      });
+      catalogEl.innerHTML = html;
+      Array.prototype.forEach.call(catalogEl.querySelectorAll('.card'), function(el){
+        el.addEventListener('click', function(){ selectAgent(parseInt(el.getAttribute('data-id'), 10)); });
+        el.addEventListener('keydown', function(e){
+          if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectAgent(parseInt(el.getAttribute('data-id'), 10)); }
+        });
+      });
+    }
+
+    function selectAgent(id){
+      selectedId = (selectedId === id) ? null : id;
+      renderCatalog();
+      updateStatus();
+    }
+
+    function updateStatus(){
+      var agent = AGENTS.find(function(a){ return a.id === selectedId; });
+      if (agent){
+        statusEl.className = 'status picked';
+        statusTextEl.innerHTML = 'Selected: <b>' + escapeHtml(agent.name) + '</b>';
+        lockBtn.disabled = false;
+      } else {
+        statusEl.className = 'status';
+        statusTextEl.textContent = 'No agent selected yet';
+        lockBtn.disabled = true;
+      }
+    }
+
+    function escapeHtml(s){
+      return String(s).replace(/[&<>"']/g, function(c){
+        return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+      });
+    }
+
+    // ---- lock-in modal flow ----
+    var backdrop1 = document.getElementById('abBackdrop1');
+    var backdrop2 = document.getElementById('abBackdrop2');
+    var form = document.getElementById('abForm');
+    var confirmBtn = document.getElementById('abConfirmBtn');
+    var errEl = document.getElementById('abErr');
+
+    lockBtn.addEventListener('click', function(){
+      var agent = AGENTS.find(function(a){ return a.id === selectedId; });
+      if (!agent) return;
+      document.getElementById('abPickLine').textContent = 'Your pick: #' + agent.id + ' ' + agent.name;
+      errEl.style.display = 'none';
+      if (prefill.name) document.getElementById('abName').value = prefill.name;
+      if (prefill.email) document.getElementById('abEmail').value = prefill.email;
+      backdrop1.classList.add('show');
+    });
+    document.getElementById('abCancelBtn').addEventListener('click', function(){ backdrop1.classList.remove('show'); });
+    backdrop1.addEventListener('click', function(e){ if (e.target === backdrop1) backdrop1.classList.remove('show'); });
+
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      var agent = AGENTS.find(function(a){ return a.id === selectedId; });
+      if (!agent) return;
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Submitting…';
+      errEl.style.display = 'none';
+
+      var name = document.getElementById('abName').value.trim();
+      var email = document.getElementById('abEmail').value.trim();
+      var payload = {
+        contact_id: prefill.contactId,
+        name: name,
+        email: email,
+        phone: prefill.phone,
+        notes: document.getElementById('abNotes').value.trim(),
+        agent_id: agent.id,
+        agent_name: agent.name,
+        agent_category: agent.category
+      };
+
+      fetch(WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function(){
+        var redirectConfigured = REDIRECT_URL.indexOf('REPLACE_WITH') === -1;
+        if (redirectConfigured){
+          var qs = new URLSearchParams({
+            first_name: prefill.firstName || name,
+            email: email,
+            agent_id: agent.id,
+            agent_name: agent.name,
+            agent_category: agent.category
+          });
+          window.location.href = REDIRECT_URL + (REDIRECT_URL.indexOf('?') === -1 ? '?' : '&') + qs.toString();
+          return;
+        }
+        backdrop1.classList.remove('show');
+        document.getElementById('abSuccessAgent').textContent = agent.name;
+        backdrop2.classList.add('show');
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm my pick';
+        form.reset();
+      }).catch(function(){
+        errEl.style.display = 'block';
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm my pick';
+      });
+    });
+
+    document.getElementById('abCloseSuccess').addEventListener('click', function(){ backdrop2.classList.remove('show'); });
+    backdrop2.addEventListener('click', function(e){ if (e.target === backdrop2) backdrop2.classList.remove('show'); });
+
+    renderCats();
+    renderCatalog();
+    updateStatus();
+  })();
+  </script>
+</section>
