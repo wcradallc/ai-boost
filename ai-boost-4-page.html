@@ -1,0 +1,153 @@
+<!--
+  WTMP — AI Boost "You're All Set" FINAL THANK-YOU page (step 4 of 4).
+  Funnel flow: ai-boost-2-page.html (payment) → ai-boost-3-page.html
+  (pick an agent) → THIS PAGE (confirmation + what happens next).
+
+  HOW TO WIRE THIS UP IN GHL:
+  1. Create a new funnel/website page, paste this whole block into a
+     Custom Code / Custom HTML element on it, and publish.
+  2. Copy this page's live URL and paste it into the REDIRECT_URL
+     constant near the bottom of ai-boost-3-page.html's script. Once set,
+     submitting a pick on page 3 sends the visitor straight here.
+  3. This page reads ?first_name=, ?agent_name=, and ?agent_category=
+     from the URL (page 3 appends them automatically) to personalize the
+     headline. If those params are missing, it falls back to generic
+     copy — the page still works fine if someone lands here directly.
+  4. Optional: set BOOKING_URL below to a GHL Calendar booking link if
+     you want visitors to self-schedule their kickoff call instead of
+     waiting for your team to reach out.
+  5. Self-contained, scoped under #ab-thanks so it is safe to place
+     alongside other custom code blocks on the same page.
+-->
+<section id="ab-thanks" aria-label="You're all set">
+  <style>
+    #ab-thanks{
+      --bg:#f6f6f3;--surface:#fff;--border:#e7e6e1;--border-strong:#d7d6cf;
+      --ink:#1b1c19;--ink-soft:#54544d;--ink-faint:#8b8b82;
+      --green:#1f9d3f;--green-deep:#178233;--green-tint:#e9f6ec;
+      --amber:#ef9f01;--amber-deep:#cf8a00;--amber-tint:#fdf1d8;--night:#13211a;
+      --font:'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color:var(--ink);background:var(--bg);font-family:var(--font);line-height:1.55;
+      -webkit-font-smoothing:antialiased;display:block;width:100%;
+    }
+    @media (prefers-color-scheme: dark){
+      #ab-thanks{--bg:#16171a;--surface:#1e2024;--border:#2e3136;--border-strong:#3a3d43;
+        --ink:#f0efe9;--ink-soft:#c0bfb6;--ink-faint:#8d8d84;--green:#3cc25c;--green-deep:#2ea34a;
+        --green-tint:#17321f;--amber:#f2ab24;--amber-deep:#d9950f;--amber-tint:#3a2f16;--night:#0e1813;}
+    }
+    :root[data-theme="dark"] #ab-thanks{--bg:#16171a;--surface:#1e2024;--border:#2e3136;--border-strong:#3a3d43;
+      --ink:#f0efe9;--ink-soft:#c0bfb6;--ink-faint:#8d8d84;--green:#3cc25c;--green-deep:#2ea34a;
+      --green-tint:#17321f;--amber:#f2ab24;--amber-deep:#d9950f;--amber-tint:#3a2f16;--night:#0e1813;}
+    :root[data-theme="light"] #ab-thanks{--bg:#f6f6f3;--surface:#fff;--border:#e7e6e1;--border-strong:#d7d6cf;
+      --ink:#1b1c19;--ink-soft:#54544d;--green:#1f9d3f;--green-deep:#178233;--green-tint:#e9f6ec;
+      --amber:#ef9f01;--amber-deep:#cf8a00;--amber-tint:#fdf1d8;--night:#13211a;}
+
+    #ab-thanks *{box-sizing:border-box;}
+    #ab-thanks .wrap{max-width:720px;margin:0 auto;padding:0 20px;}
+
+    #ab-thanks .hero{background:var(--night);color:#eef3ef;text-align:center;}
+    #ab-thanks .hero .wrap{padding:56px 20px 44px;}
+    #ab-thanks .brandrow{display:inline-flex;align-items:center;gap:9px;color:#bcd0c2;font-size:12.5px;font-weight:600;}
+    #ab-thanks .brandrow .dot{width:22px;height:22px;border-radius:6px;background:var(--green);display:inline-grid;place-items:center;color:#fff;font-weight:800;font-size:12px;}
+    #ab-thanks .bigcheck{width:64px;height:64px;border-radius:50%;background:rgba(60,194,92,.18);border:1px solid rgba(60,194,92,.4);
+      display:grid;place-items:center;margin:20px auto 0;}
+    #ab-thanks .bigcheck svg{width:32px;height:32px;color:#57d477;}
+    #ab-thanks .hero h1{font-size:clamp(24px,4vw,34px);font-weight:900;letter-spacing:-.03em;margin:18px 0 0;text-wrap:balance;color:#fff;}
+    #ab-thanks .hero p.sub{max-width:520px;margin:14px auto 0;font-size:14.5px;color:#c7d4cc;}
+    #ab-thanks .pickpill{display:inline-flex;align-items:center;gap:8px;margin-top:18px;background:rgba(239,159,1,.14);
+      border:1px solid rgba(239,159,1,.4);border-radius:999px;padding:8px 17px;font-size:13.5px;font-weight:700;color:#ffd88a;}
+    #ab-thanks .steps{display:flex;gap:8px;justify-content:center;margin-top:20px;font-size:12px;color:#9fb3a4;flex-wrap:wrap;}
+    #ab-thanks .steps b{color:#eef3ef;}
+    #ab-thanks .steps .done{color:var(--green);}
+
+    #ab-thanks .body{padding:38px 0 10px;}
+    #ab-thanks .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;}
+    #ab-thanks .card h2{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--green-deep);margin:0 0 18px;}
+
+    #ab-thanks .timeline{list-style:none;margin:0;padding:0;display:grid;gap:20px;}
+    #ab-thanks .timeline li{display:flex;gap:14px;align-items:flex-start;}
+    #ab-thanks .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--green-tint);border:1px solid var(--green);
+      color:var(--green-deep);font-weight:800;font-size:13px;display:grid;place-items:center;}
+    #ab-thanks .timeline b{display:block;font-size:14.5px;margin-bottom:2px;}
+    #ab-thanks .timeline span{font-size:13px;color:var(--ink-soft);}
+
+    #ab-thanks .bookcta{margin-top:24px;padding:22px;border:1.5px dashed var(--green);border-radius:14px;
+      background:var(--green-tint);text-align:center;}
+    #ab-thanks .bookcta p{font-size:13.5px;color:var(--ink-soft);margin:0 0 14px;}
+    #ab-thanks .bookcta a{display:inline-block;background:var(--green);color:#fff;font-weight:800;font-size:13.5px;
+      padding:11px 22px;border-radius:9px;text-decoration:none;}
+    #ab-thanks .bookcta a:hover{filter:brightness(1.06);}
+
+    #ab-thanks footer{margin-top:30px;padding:24px 0 44px;text-align:center;font-size:12.5px;color:var(--ink-faint);}
+    #ab-thanks footer b{color:var(--ink);}
+
+    @media (prefers-reduced-motion: reduce){#ab-thanks *{transition:none!important;}}
+  </style>
+
+  <div class="hero">
+    <div class="wrap">
+      <div class="brandrow"><span class="dot">W</span> Window Treatment Marketing Pros</div>
+      <div class="bigcheck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>
+      <h1 id="abThanksHeadline">You're all set!</h1>
+      <p class="sub" id="abThanksSub">We've got your pick and we're on it. Our team will reach out within one business day to kick off setup.</p>
+      <div class="pickpill" id="abPickPill" style="display:none"></div>
+      <div class="steps"><span class="done">✓ Seat secured</span> &nbsp;›&nbsp; <span class="done">✓ Payment confirmed</span> &nbsp;›&nbsp; <span class="done">✓ Agent selected</span></div>
+    </div>
+  </div>
+
+  <div class="wrap body">
+    <div class="card">
+      <h2>What happens next</h2>
+      <ol class="timeline">
+        <li><span class="num">1</span><div><b>We review your pick</b><span>Within one business day, our team confirms scope and reaches out to you directly.</span></div></li>
+        <li><span class="num">2</span><div><b>Kickoff call</b><span>A short call to gather logins, tools, and any specifics your agent needs.</span></div></li>
+        <li><span class="num">3</span><div><b>Your agent goes live</b><span>We build, test, and deploy — with your 30-day first-agent guarantee backing it up.</span></div></li>
+      </ol>
+
+      <div class="bookcta">
+        <p>Want to lock in a time now instead of waiting to hear from us?</p>
+        <a href="#" id="abBookLink">Book Your Kickoff Call</a>
+      </div>
+    </div>
+
+    <footer>
+      <div><b>Window Treatment Marketing Pros</b> — AI Boost</div>
+      <div>Questions? Email <b>support@wcrada.com</b></div>
+      <div>© <span id="abThanksYear"></span> Window Treatment Marketing Pros. All rights reserved.</div>
+    </footer>
+  </div>
+
+  <script>
+  (function(){
+    // ---- CONFIG ---------------------------------------------------------
+    // Optional: a GHL Calendar booking link, if you want visitors to
+    // self-schedule their kickoff call from this page.
+    var BOOKING_URL = "https://api.wcrada.com/widget/booking/REPLACE_WITH_YOUR_CALENDAR_ID";
+    // -----------------------------------------------------------------------
+
+    document.getElementById('abThanksYear').textContent = new Date().getFullYear();
+    document.getElementById('abBookLink').href = BOOKING_URL;
+
+    function getQueryParam(name){
+      var v = new URLSearchParams(window.location.search).get(name);
+      return (v && v.indexOf('{{') === -1) ? v.trim() : '';
+    }
+
+    var firstName = getQueryParam('first_name');
+    var agentName = getQueryParam('agent_name');
+
+    if (firstName){
+      document.getElementById('abThanksHeadline').textContent = "You're all set, " + firstName + "!";
+    }
+    if (agentName){
+      document.getElementById('abThanksSub').innerHTML =
+        'We’ve got your pick — <b>' + agentName.replace(/[&<>"\']/g, function(c){
+          return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+        }) + '</b>. Our team will reach out within one business day to kick off setup.';
+      var pill = document.getElementById('abPickPill');
+      pill.textContent = 'Your pick: ' + agentName;
+      pill.style.display = 'inline-flex';
+    }
+  })();
+  </script>
+</section>

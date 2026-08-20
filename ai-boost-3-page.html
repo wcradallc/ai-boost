@@ -1,29 +1,52 @@
 <!--
-  WTMP — AI Boost "Pick Your First Agent" POST-PAYMENT page.
-  This is the page the Stripe/GHL order form (ai-boost-2-page.html) should
-  redirect to once checkout succeeds — GHL Order Form elements support a
-  custom "success redirect URL" in their settings; point that at whichever
-  funnel/website page you paste this block into.
+  WTMP — AI Boost "Pick Your First Agent" POST-PAYMENT page (step 3 of 4).
+  Funnel flow: ai-boost-2-page.html (payment) → THIS PAGE (pick an agent) →
+  ai-boost-4-page.html (final thank-you).
 
   Modeled on the "Agent-a-Month" catalog page pattern (client picks one
   agent per month from a library), reskinned to the AI Boost / WTMP brand
   used in ai-boost-2-page.html.
 
-  HOW TO WIRE THIS UP IN GHL:
-  1. Paste this whole block into a Custom Code / Custom HTML element on the
-     page your Order Form redirects to after payment.
+  IMPORTANT — why the name/email fields are blank by default:
+  GHL does NOT resolve {{contact.*}} merge tags inside a raw Custom
+  HTML/Custom Code block (merge tags only get processed by GHL's own
+  native elements — forms, emails, redirect-URL fields — not arbitrary
+  pasted HTML). Hardcoding {{contact.first_name}} etc. into an input's
+  value shows the visitor the literal, un-replaced text, which is the bug
+  you saw. Instead, this page:
+    (a) leaves the fields blank for the visitor to fill in themselves
+        (always works, zero GHL configuration needed), and
+    (b) will also read name/email/phone/contact_id from the page URL's
+        query string if present (?first_name=...&last_name=...&email=...
+        &phone=...&contact_id=...) and use those to prefill instead.
+  For (b) to actually populate: on the AI Boost Form (page 2), open
+  Settings → Actions → Redirect URL, and set it to something like
+    https://go.wtmarketingpros.com/choose-your-first-ai-agent?first_name={{first_name}}&last_name={{last_name}}&email={{email}}&phone={{phone}}&contact_id={{contact.id}}
+  GHL resolves those tokens at redirect time because it's your own
+  form's redirect setting (not raw HTML). If your GHL version doesn't
+  support field tokens there, skip it — the fields just stay blank and
+  the visitor types their info, which is a perfectly normal UX.
+
+  HOW TO WIRE UP SUBMISSION + THE NEXT PAGE:
+  1. Paste this whole block into a Custom Code / Custom HTML element on
+     the page your Order Form redirects to after payment
+     (https://go.wtmarketingpros.com/choose-your-first-ai-agent).
   2. In GHL, go to Automation → Workflows → New Workflow → Trigger =
      "Inbound Webhook". Save it, copy the generated webhook URL, and paste
      it into WEBHOOK_URL below (search for that constant near the bottom).
   3. In that same workflow, add actions to act on the payload this page
      sends ({contact_id, email, name, phone, agent_id, agent_name,
-     agent_category, notes}): e.g. "Find/Update Contact" by contact_id,
-     add a tag like "agent-pick: <agent_name>", then an internal
+     agent_category, notes}): e.g. "Find/Update Contact" by contact_id or
+     email, add a tag like "agent-pick: <agent_name>", then an internal
      notification (email/SMS/Slack) to your team so someone follows up.
-  4. This page is self-contained — no dependency on any other file. Edit
-     the AGENTS array below to change the catalog; edit BRAND_* constants
-     to change contact/footer info.
-  5. Self-contained, scoped under #ab-kickoff so it is safe to place
+  4. Build a 4th page (ai-boost-4-page.html, in this same repo) with the
+     final "thank you" message, publish it, and paste its live URL into
+     REDIRECT_URL below. Once set, submitting the pick sends the visitor
+     straight there instead of showing the inline success popup.
+  5. This page is self-contained — no dependency on any other file. Edit
+     the AGENTS array below to change the catalog; edit contact/footer
+     text directly in the HTML.
+  6. Self-contained, scoped under #ab-kickoff so it is safe to place
      alongside other custom code blocks on the same page.
 -->
 <section id="ab-kickoff" aria-label="Pick your first AI Boost agent">
@@ -222,9 +245,9 @@
       <p style="font-size:13px;color:var(--ink-soft);margin:0 0 4px;">Your selection is sent directly to our team so we can kick off setup.</p>
       <form id="abForm">
         <label for="abName">Your name</label>
-        <input id="abName" type="text" required placeholder="Full name" value="{{contact.first_name}} {{contact.last_name}}">
+        <input id="abName" type="text" required placeholder="Full name">
         <label for="abEmail">Email</label>
-        <input id="abEmail" type="email" required placeholder="you@company.com" value="{{contact.email}}">
+        <input id="abEmail" type="email" required placeholder="you@company.com">
         <label for="abNotes">Anything we should know? (optional)</label>
         <textarea id="abNotes" placeholder="Tools you use, timelines, special requests..."></textarea>
         <div class="err" id="abErr">Something went wrong — please try again, or email support@wcrada.com.</div>
@@ -251,8 +274,29 @@
     // ---- CONFIG ---------------------------------------------------------
     // Paste your GHL "Inbound Webhook" trigger URL here (Automation → Workflows).
     var WEBHOOK_URL = "https://api.wcrada.com/hooks/REPLACE_WITH_YOUR_WEBHOOK_ID";
+    // Once ai-boost-4-page.html is published, paste its live URL here. Leave
+    // as-is and this page falls back to an inline "You're all set!" popup.
+    var REDIRECT_URL = "https://REPLACE_WITH_YOUR_THANK_YOU_PAGE_URL";
     var CUSTOM_AGENT_HREF = "mailto:support@wcrada.com?subject=Custom%20AI%20Boost%20agent%20request";
     // -----------------------------------------------------------------------
+
+    function getQueryParam(names){
+      var params = new URLSearchParams(window.location.search);
+      for (var i = 0; i < names.length; i++){
+        var v = params.get(names[i]);
+        if (v && v.indexOf('{{') === -1) return v.trim();
+      }
+      return '';
+    }
+
+    var prefill = {
+      firstName: getQueryParam(['first_name', 'firstName']),
+      lastName: getQueryParam(['last_name', 'lastName']),
+      email: getQueryParam(['email']),
+      phone: getQueryParam(['phone']),
+      contactId: getQueryParam(['contact_id', 'contactId'])
+    };
+    prefill.name = (prefill.firstName + ' ' + prefill.lastName).trim();
 
     var CATEGORY_ORDER = ["Executive Productivity","Sales & Revenue","Internal Operations",
       "Growth & Visibility","Customer Experience","Intelligence & Strategy","Advanced Operations"];
@@ -360,6 +404,8 @@
       if (!agent) return;
       document.getElementById('abPickLine').textContent = 'Your pick: #' + agent.id + ' ' + agent.name;
       errEl.style.display = 'none';
+      if (prefill.name) document.getElementById('abName').value = prefill.name;
+      if (prefill.email) document.getElementById('abEmail').value = prefill.email;
       backdrop1.classList.add('show');
     });
     document.getElementById('abCancelBtn').addEventListener('click', function(){ backdrop1.classList.remove('show'); });
@@ -373,11 +419,13 @@
       confirmBtn.textContent = 'Submitting…';
       errEl.style.display = 'none';
 
+      var name = document.getElementById('abName').value.trim();
+      var email = document.getElementById('abEmail').value.trim();
       var payload = {
-        contact_id: "{{contact.id}}",
-        name: document.getElementById('abName').value.trim(),
-        email: document.getElementById('abEmail').value.trim(),
-        phone: "{{contact.phone}}",
+        contact_id: prefill.contactId,
+        name: name,
+        email: email,
+        phone: prefill.phone,
         notes: document.getElementById('abNotes').value.trim(),
         agent_id: agent.id,
         agent_name: agent.name,
@@ -389,6 +437,18 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       }).then(function(){
+        var redirectConfigured = REDIRECT_URL.indexOf('REPLACE_WITH') === -1;
+        if (redirectConfigured){
+          var qs = new URLSearchParams({
+            first_name: prefill.firstName || name,
+            email: email,
+            agent_id: agent.id,
+            agent_name: agent.name,
+            agent_category: agent.category
+          });
+          window.location.href = REDIRECT_URL + (REDIRECT_URL.indexOf('?') === -1 ? '?' : '&') + qs.toString();
+          return;
+        }
         backdrop1.classList.remove('show');
         document.getElementById('abSuccessAgent').textContent = agent.name;
         backdrop2.classList.add('show');
