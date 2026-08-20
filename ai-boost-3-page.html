@@ -57,8 +57,14 @@
     #ab-kickoff .hero .wrap{padding:30px 20px 32px;}
     #ab-kickoff .brandrow{display:inline-flex;align-items:center;gap:9px;color:#bcd0c2;font-size:12.5px;font-weight:600;}
     #ab-kickoff .brandrow .dot{width:22px;height:22px;border-radius:6px;background:var(--green);display:inline-grid;place-items:center;color:#fff;font-weight:800;font-size:12px;}
-    #ab-kickoff .confirmpill{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(60,194,92,.15);
-      border:1px solid rgba(60,194,92,.4);border-radius:999px;padding:7px 15px;font-size:13px;font-weight:700;color:#a9f0bb;}
+    /* top-of-page payment confirmation banner */
+    #ab-kickoff .paidbanner{background:var(--green);color:#fff;text-align:center;}
+    #ab-kickoff .paidbanner .wrap{padding:12px 20px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;}
+    #ab-kickoff .paidbanner .check{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.22);
+      display:grid;place-items:center;}
+    #ab-kickoff .paidbanner .check svg{width:13px;height:13px;color:#fff;}
+    #ab-kickoff .paidbanner b{font-size:14.5px;font-weight:800;}
+    #ab-kickoff .paidbanner span.detail{font-size:13.5px;font-weight:600;color:#eafff0;}
     #ab-kickoff .hero h1{font-size:clamp(24px,4vw,36px);font-weight:900;letter-spacing:-.03em;margin:14px 0 0;text-wrap:balance;color:#fff;}
     #ab-kickoff .hero p.sub{max-width:640px;margin:12px auto 0;font-size:14.5px;color:#c7d4cc;}
     #ab-kickoff .steps{display:flex;gap:8px;justify-content:center;margin-top:18px;font-size:12px;color:#9fb3a4;flex-wrap:wrap;}
@@ -162,11 +168,19 @@
     @media (prefers-reduced-motion: reduce){#ab-kickoff *{transition:none!important;}}
   </style>
 
+  <!-- PAYMENT CONFIRMATION BANNER (first thing the visitor sees) -->
+  <div class="paidbanner">
+    <div class="wrap">
+      <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
+      <b>Payment successful!</b>
+      <span class="detail">You're officially an AI Boost member — let's pick your first agent below.</span>
+    </div>
+  </div>
+
   <!-- HERO -->
   <div class="hero">
     <div class="wrap">
       <div class="brandrow"><span class="dot">W</span> Window Treatment Marketing Pros</div>
-      <div class="confirmpill">✓ Payment confirmed — you're an AI Boost member</div>
       <h1>Welcome. Let's build your first agent.</h1>
       <p class="sub">As an AI Boost member, you get one custom AI agent built &amp; deployed for your business every month. Browse the library below, pick the one you want first, and lock it in — we'll reach out within one business day to kick off setup.</p>
       <div class="steps"><span class="done">✓ Seat secured</span> &nbsp;›&nbsp; <span class="done">✓ Payment confirmed</span> &nbsp;›&nbsp; <b>3. Pick your first agent</b></div>
